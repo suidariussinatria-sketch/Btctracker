@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pelacak BTC</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1ee;--surface:#fbfcfb;--ink:#17231f;--mute:#5d6b65;--line:#d3dad5;--gain:#18733f;--loss:#b13a2b;--accent:#17231f;--onaccent:#fbfcfb;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101815;--surface:#17211d;--ink:#e8efeb;--mute:#93a39b;--line:#2b3832;--gain:#4cc482;--loss:#ff7b68;--accent:#e8efeb;--onaccent:#101815;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101815;--surface:#17211d;--ink:#e8efeb;--mute:#93a39b;--line:#2b3832;--gain:#4cc482;--loss:#ff7b68;--accent:#e8efeb;--onaccent:#101815;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.45}
+main{max-width:920px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:15px;font-weight:700;margin:0 0 18px;color:var(--mute)}
+h2{font-size:16px;margin:0 0 12px;font-weight:700}
+.hero{padding:8px 0 22px;border-bottom:2px solid var(--ink);margin-bottom:22px}
+.hero .lbl{color:var(--mute);font-size:14px}
+.pnl{font-size:clamp(40px,10vw,76px);font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:4px 0;word-break:break-word}
+.pnl small{font-size:.38em;font-weight:600;letter-spacing:0;margin-left:10px}
+.gain{color:var(--gain)}.loss{color:var(--loss)}
+.sub{color:var(--mute);font-size:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:22px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.stat b{display:block;font-size:19px;margin-top:2px;word-break:break-word}
+.stat span{color:var(--mute);font-size:13px}
+.cols{display:grid;gap:22px;grid-template-columns:1fr}
+@media(min-width:760px){.cols{grid-template-columns:1fr 1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:22px}
+.row{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-bottom:10px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button{font:inherit;font-weight:700;cursor:pointer;border-radius:6px;border:0;padding:10px 14px;background:var(--accent);color:var(--onaccent)}
+button.ghost{background:transparent;color:var(--mute);padding:4px 8px;font-weight:500;border:1px solid var(--line)}
+.full{width:100%}
+.out{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+.out div{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:460px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:6px 8px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right}
+.tag{font-weight:700}
+.empty{color:var(--mute);padding:10px 0}
+.err{color:var(--loss);font-size:13px;min-height:18px;margin-top:6px}
+.note{color:var(--mute);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Pelacak investasi BTC</h1>
+
+<section class="hero" aria-live="polite">
+  <div class="lbl">Untung/rugi belum terealisasi</div>
+  <div class="pnl" id="pnl">–</div>
+  <div class="sub" id="pnlIdr"></div>
+</section>
+
+<section class="grid" id="stats"></section>
+
+<section class="panel">
+  <h2>Harga pasar</h2>
+  <div class="row">
+    <div><label for="price">Harga BTC sekarang (USD)</label><input id="price" type="number" inputmode="decimal" step="any" min="0"></div>
+    <div><label for="kurs">Kurs (Rp per USD)</label><input id="kurs" type="number" inputmode="decimal" step="any" min="0"></div>
+  </div>
+  <div class="note">Harga diisi manual. Perbarui dari exchange kamu setiap kali ingin melihat posisi terbaru.</div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <h2>Catat transaksi</h2>
+    <div class="row">
+      <div><label for="type">Jenis</label><select id="type"><option value="buy">Beli</option><option value="sell">Jual</option><option value="fee">Biaya (BTC hilang)</option></select></div>
+      <div><label for="tprice">Harga (USD)</label><input id="tprice" type="number" inputmode="decimal" step="any" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="mode">Jumlah dalam</label><select id="mode"><option value="usd">USD</option><option value="btc">BTC</option></select></div>
+      <div><label for="amount">Jumlah</label><input id="amount" type="number" inputmode="decimal" step="any" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="date">Tanggal</label><input id="date" type="date"></div>
+      <div><label for="memo">Catatan</label><input id="memo" type="text" maxlength="60"></div>
+    </div>
+    <button class="full" id="add">Simpan transaksi</button>
+    <div class="err" id="err" role="alert"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Simulasi beli tambahan</h2>
+    <div class="row">
+      <div><label for="sprice">Harga beli (USD)</label><input id="sprice" type="number" inputmode="decimal" step="any" min="0" value="50000"></div>
+      <div><label for="susd">Dana (USD)</label><input id="susd" type="number" inputmode="decimal" step="any" min="0" value="200"></div>
+    </div>
+    <div class="out" id="sim"></div>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Riwayat transaksi</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Tanggal</th><th>Jenis</th><th class="n">Harga</th><th class="n">BTC</th><th class="n">USD</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="note">Penjualan dihitung dengan harga rata-rata berjalan. Biaya trading dalam BTC mengurangi jumlah koin, dan biaya jual dalam USDT mengurangi laba terealisasi. Pembelian di Indodax dikonversi ke USD memakai kurs penutupan hari itu. Data tersimpan di browser ini saja.</div>
+</section>
+</main>
+
+<script>
+var KEY='btc-tracker-v2';
+var state={price:53021.81,kurs:18392,nextId:15,tx:[
+{id:1,type:'buy',date:'2026-05-21',price:77663.38,qty:0.00099999,memo:'Indodax, Rp1.372.531 (kurs 17.673)'},
+{id:2,type:'buy',date:'2026-05-27',price:75955.6,qty:0.00066173,memo:'Indodax, Rp894.716 (kurs 17.801)'},
+{id:3,type:'fee',date:'',price:0,qty:0.00004008,memo:'Selisih saldo vs Binance, perkiraan biaya Indodax'},
+{id:4,type:'buy',date:'2026-06-02',price:69474.01,qty:0.00143,fee:0.00000143,memo:'Binance'},
+{id:5,type:'buy',date:'2026-06-05',price:60000,qty:0.00166,fee:0.00000166,memo:'Binance'},
+{id:6,type:'buy',date:'2026-06-25',price:61581.07,qty:0.0009,fee:0.0000009,memo:'Binance'},
+{id:7,type:'buy',date:'2026-06-25',price:59643.78,qty:0.00167,fee:0.00000167,memo:'Binance'},
+{id:8,type:'sell',date:'2026-07-21',price:66371.99,qty:0.00301,feeUsd:0.19977969,memo:'Binance'},
+{id:9,type:'buy',date:'2026-08-03',price:63080,qty:0.00087,fee:0.00000087,memo:'Binance'},
+{id:10,type:'buy',date:'2026-10-15',price:80000,qty:0.00125,fee:0.00000125,memo:'Binance'},
+{id:11,type:'buy',date:'2026-11-13',price:70000,qty:0.00142,fee:0.00000142,memo:'Binance'},
+{id:12,type:'buy',date:'2026-11-20',price:60000,qty:0.00166,fee:0.00000166,memo:'Binance'},
+{id:13,type:'buy',date:'2026-12-03',price:59236.87,qty:0.00168,fee:0.00000168,memo:'Binance'},
+{id:14,type:'buy',date:'2026-12-03',price:56010.01,qty:0.00178,fee:0.00000178,memo:'Binance'}
+]};
+try{var s=localStorage.getItem(KEY);if(s){state=Object.assign(state,JSON.parse(s));}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+var $=function(id){return document.getElementById(id)};
+function num(v){var n=parseFloat(v);return isFinite(n)?n:0}
+function fmt(n,d){return Math.abs(n).toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function usd(n){return (n<0?'−':'')+'US$'+fmt(n,2)}
+function sgn(n){return (n<0?'−':'+')+'US$'+fmt(n,2)}
+function idr(n){return (n<0?'−':'')+'Rp'+fmt(Math.round(n),0)}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+function calc(){
+  var qty=0,cost=0,realized=0;
+  state.tx.forEach(function(t){
+    if(t.type==='buy'){qty+=t.qty-(t.fee||0);cost+=t.qty*t.price;}
+    else if(t.type==='fee'){qty-=Math.min(t.qty,qty);}
+    else{var q=Math.min(t.qty,qty),avg=qty?cost/qty:0;realized+=q*(t.price-avg)-(t.feeUsd||0);cost-=q*avg;qty-=q;}
+  });
+  if(qty<1e-12){qty=0;cost=0;}
+  return{qty:qty,cost:cost,avg:qty?cost/qty:0,realized:realized};
+}
+
+function renderSummary(){
+  var c=calc(),p=state.price,val=c.qty*p,pnl=val-c.cost,pct=c.cost?pnl/c.cost*100:0,cls=pnl<0?'loss':'gain';
+  $('pnl').innerHTML='<span class="'+cls+'">'+sgn(pnl)+'<small>'+(pct<0?'−':'+')+fmt(pct,2)+'%</small></span>';
+  $('pnlIdr').textContent=state.kurs?'Sekitar '+idr(pnl*state.kurs):'';
+  var st=[
+    ['Jumlah BTC',fmt(c.qty,8)],
+    ['Harga rata-rata',usd(c.avg)],
+    ['Total modal',usd(c.cost)],
+    ['Nilai sekarang',usd(val)],
+    ['Titik impas',c.qty?usd(c.avg):'–'],
+    ['Jarak ke impas',c.qty&&p?(c.avg>p?'+':'−')+fmt(Math.abs(c.avg/p-1)*100,2)+'%':'–'],
+    ['Laba terealisasi',sgn(c.realized)]
+  ];
+  $('stats').innerHTML=st.map(function(x){return '<div class="stat"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'}).join('');
+  renderSim(c);
+}
+
+function renderSim(c){
+  c=c||calc();
+  var sp=num($('sprice').value),su=num($('susd').value);
+  if(!sp||!su){$('sim').innerHTML='<div class="sub">Isi harga dan dana untuk melihat proyeksi.</div>';return;}
+  var nq=c.qty+su/sp,nc=c.cost+su,na=nc/nq,val=nq*state.price,pnl=val-nc,pct=pnl/nc*100;
+  $('sim').innerHTML=
+    '<div><span>BTC yang didapat</span><b>'+fmt(su/sp,8)+'</b></div>'+
+    '<div><span>Rata-rata baru</span><b>'+usd(na)+'</b></div>'+
+    '<div><span>Rata-rata lama</span><span>'+usd(c.avg)+'</span></div>'+
+    '<div><span>Total BTC</span><b>'+fmt(nq,8)+'</b></div>'+
+    '<div><span>PnL di harga sekarang</span><b class="'+(pnl<0?'loss':'gain')+'">'+sgn(pnl)+' ('+(pct<0?'−':'+')+fmt(pct,2)+'%)</b></div>';
+}
+
+function renderRows(){
+  if(!state.tx.length){$('rows').innerHTML='<tr><td colspan="6" class="empty">Belum ada transaksi. Catat pembelian pertama di kolom sebelah.</td></tr>';return;}
+  $('rows').innerHTML=state.tx.map(function(t){
+    return '<tr><td>'+(t.date||'–')+(t.memo?'<div class="sub">'+esc(t.memo)+'</div>':'')+'</td>'+
+      '<td class="tag '+(t.type==='buy'?'gain':'loss')+'">'+(t.type==='buy'?'Beli':t.type==='fee'?'Biaya':'Jual')+'</td>'+
+      '<td class="n">'+(t.type==='fee'?'–':usd(t.price))+'</td><td class="n">'+fmt(t.qty,8)+'</td><td class="n">'+(t.type==='fee'?'–':usd(t.qty*t.price))+'</td>'+
+      '<td class="n"><button class="ghost" data-del="'+t.id+'" aria-label="Hapus transaksi">Hapus</button></td></tr>';
+  }).join('');
+}
+
+function renderAll(){renderRows();renderSummary();}
+
+$('price').value=state.price;$('kurs').value=state.kurs;$('tprice').value=state.price;
+$('date').value=new Date().toISOString().slice(0,10);
+$('price').addEventListener('input',function(){state.price=num(this.value);save();renderSummary();});
+$('kurs').addEventListener('input',function(){state.kurs=num(this.value);save();renderSummary();});
+$('sprice').addEventListener('input',function(){renderSim();});
+$('susd').addEventListener('input',function(){renderSim();});
+$('add').addEventListener('click',function(){
+  var p=num($('tprice').value),a=num($('amount').value),type=$('type').value;
+  if(type==='fee'){p=0;}
+  var q=$('mode').value==='usd'&&p?a/p:a;
+  if((p<=0&&type!=='fee')||a<=0){$('err').textContent='Isi harga dan jumlah dengan angka lebih dari nol.';return;}
+  if(type!=='buy'&&q>calc().qty+1e-12){$('err').textContent='Jumlah jual melebihi BTC yang kamu pegang ('+fmt(calc().qty,8)+').';return;}
+  $('err').textContent='';
+  state.tx.push({id:state.nextId++,type:type,date:$('date').value,price:p,qty:q,memo:$('memo').value.trim()});
+  $('amount').value='';$('memo').value='';
+  save();renderAll();
+});
+$('rows').addEventListener('click',function(e){
+  var id=e.target.getAttribute&&e.target.getAttribute('data-del');
+  if(!id)return;
+  state.tx=state.tx.filter(function(t){return String(t.id)!==id});
+  save();renderAll();
+});
+renderAll();
+</script>
+</body>
+</html>
