@@ -67,7 +67,8 @@ td.n,th.n{text-align:right}
     <div><label for="price">Harga BTC sekarang (USD)</label><input id="price" type="number" inputmode="decimal" step="any" min="0"></div>
     <div><label for="kurs">Kurs (Rp per USD)</label><input id="kurs" type="number" inputmode="decimal" step="any" min="0"></div>
   </div>
-  <div class="note">Harga diisi manual. Perbarui dari exchange kamu setiap kali ingin melihat posisi terbaru.</div>
+  <div class="row" style="align-items:center"><label style="display:flex;gap:8px;align-items:center;margin:0"><input id="auto" type="checkbox" checked style="width:auto"> Perbarui otomatis tiap 60 detik</label><button id="rbtn" type="button">Perbarui sekarang</button></div>
+  <div class="note" id="pstatus" aria-live="polite">Mengambil harga live…</div>
 </section>
 
 <div class="cols">
@@ -192,7 +193,7 @@ function renderAll(){renderRows();renderSummary();}
 
 $('price').value=state.price;$('kurs').value=state.kurs;$('tprice').value=state.price;
 $('date').value=new Date().toISOString().slice(0,10);
-$('price').addEventListener('input',function(){state.price=num(this.value);save();renderSummary();});
+$('price').addEventListener('input',function(){state.price=num(this.value);$('auto').checked=false;$('pstatus').textContent='Mode manual: harga yang kamu isi dipakai. Centang pembaruan otomatis untuk kembali ke harga live.';save();renderSummary();});
 $('kurs').addEventListener('input',function(){state.kurs=num(this.value);save();renderSummary();});
 $('sprice').addEventListener('input',function(){renderSim();});
 $('susd').addEventListener('input',function(){renderSim();});
@@ -213,7 +214,33 @@ $('rows').addEventListener('click',function(e){
   state.tx=state.tx.filter(function(t){return String(t.id)!==id});
   save();renderAll();
 });
+function getPrice(){
+  return fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,idr')
+    .then(function(r){if(!r.ok)throw new Error('cg');return r.json();})
+    .then(function(j){var d=j.bitcoin;if(!d||!(d.usd>0))throw new Error('cg');return{usd:d.usd,idr:d.idr,src:'CoinGecko'};})
+    .catch(function(){
+      return fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT')
+        .then(function(r){if(!r.ok)throw new Error('bn');return r.json();})
+        .then(function(j){var u=parseFloat(j.price);if(!(u>0))throw new Error('bn');return{usd:u,src:'Binance'};});
+    });
+}
+function refresh(){
+  $('rbtn').disabled=true;
+  getPrice().then(function(p){
+    state.price=p.usd;
+    if(p.idr&&p.usd){state.kurs=Math.round(p.idr/p.usd);$('kurs').value=state.kurs;}
+    $('price').value=state.price;
+    save();renderSummary();
+    $('pstatus').textContent='Harga live dari '+p.src+', diperbarui '+new Date().toLocaleTimeString('id-ID')+'.';
+  }).catch(function(){
+    $('pstatus').textContent='Gagal mengambil harga live. Harga terakhir tetap dipakai, coba lagi sebentar.';
+  }).then(function(){$('rbtn').disabled=false;});
+}
+$('rbtn').addEventListener('click',refresh);
+$('auto').addEventListener('change',function(){if(this.checked)refresh();});
+setInterval(function(){if($('auto').checked&&!document.hidden)refresh();},60000);
 renderAll();
+refresh();
 </script>
 </body>
 </html>
