@@ -62,6 +62,16 @@ td.n,th.n{text-align:right}
 <section class="grid" id="stats"></section>
 
 <section class="panel">
+  <h2>Penyimpanan online (Google Sheets)</h2>
+  <div class="row">
+    <div><label for="surl">Alamat Web App</label><input id="surl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+    <div><label for="skode">Kode akses</label><input id="skode" type="password" autocomplete="off"></div>
+  </div>
+  <div class="row"><button id="sconn" type="button">Simpan &amp; hubungkan</button><button id="sreload" type="button" class="ghost">Muat ulang data</button></div>
+  <div class="note" id="sstatus" aria-live="polite">Belum terhubung. Transaksi hanya tersimpan di browser ini.</div>
+</section>
+
+<section class="panel">
   <h2>Harga pasar</h2>
   <div class="row">
     <div><label for="price">Harga BTC sekarang (USD)</label><input id="price" type="number" inputmode="decimal" step="any" min="0"></div>
@@ -106,28 +116,13 @@ td.n,th.n{text-align:right}
     <thead><tr><th>Tanggal</th><th>Jenis</th><th class="n">Harga</th><th class="n">BTC</th><th class="n">USD</th><th></th></tr></thead>
     <tbody id="rows"></tbody>
   </table></div>
-  <div class="note">Penjualan dihitung dengan harga rata-rata berjalan. Biaya trading dalam BTC mengurangi jumlah koin, dan biaya jual dalam USDT mengurangi laba terealisasi. Pembelian di Indodax dikonversi ke USD memakai kurs penutupan hari itu. Data tersimpan di browser ini saja.</div>
+  <div class="note">Penjualan dihitung dengan harga rata-rata berjalan. Biaya trading dalam BTC mengurangi jumlah koin, dan biaya jual dalam USDT mengurangi laba terealisasi. Pembelian di Indodax dikonversi ke USD memakai kurs penutupan hari itu. Jika sudah terhubung, data tersimpan di Google Sheets milikmu. Jika belum, hanya di browser ini.</div>
 </section>
 </main>
 
 <script>
-var KEY='btc-tracker-v2';
-var state={price:53021.81,kurs:18392,nextId:15,tx:[
-{id:1,type:'buy',date:'2026-05-21',price:77663.38,qty:0.00099999,memo:'Indodax, Rp1.372.531 (kurs 17.673)'},
-{id:2,type:'buy',date:'2026-05-27',price:75955.6,qty:0.00066173,memo:'Indodax, Rp894.716 (kurs 17.801)'},
-{id:3,type:'fee',date:'',price:0,qty:0.00004008,memo:'Selisih saldo vs Binance, perkiraan biaya Indodax'},
-{id:4,type:'buy',date:'2026-06-02',price:69474.01,qty:0.00143,fee:0.00000143,memo:'Binance'},
-{id:5,type:'buy',date:'2026-06-05',price:60000,qty:0.00166,fee:0.00000166,memo:'Binance'},
-{id:6,type:'buy',date:'2026-06-25',price:61581.07,qty:0.0009,fee:0.0000009,memo:'Binance'},
-{id:7,type:'buy',date:'2026-06-25',price:59643.78,qty:0.00167,fee:0.00000167,memo:'Binance'},
-{id:8,type:'sell',date:'2026-07-21',price:66371.99,qty:0.00301,feeUsd:0.19977969,memo:'Binance'},
-{id:9,type:'buy',date:'2026-08-03',price:63080,qty:0.00087,fee:0.00000087,memo:'Binance'},
-{id:10,type:'buy',date:'2026-10-15',price:80000,qty:0.00125,fee:0.00000125,memo:'Binance'},
-{id:11,type:'buy',date:'2026-11-13',price:70000,qty:0.00142,fee:0.00000142,memo:'Binance'},
-{id:12,type:'buy',date:'2026-11-20',price:60000,qty:0.00166,fee:0.00000166,memo:'Binance'},
-{id:13,type:'buy',date:'2026-12-03',price:59236.87,qty:0.00168,fee:0.00000168,memo:'Binance'},
-{id:14,type:'buy',date:'2026-12-03',price:56010.01,qty:0.00178,fee:0.00000178,memo:'Binance'}
-]};
+var KEY='btc-tracker-v3';
+var state={price:53021.81,kurs:18392,nextId:1,tx:[]};
 try{var s=localStorage.getItem(KEY);if(s){state=Object.assign(state,JSON.parse(s));}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 var $=function(id){return document.getElementById(id)};
@@ -198,6 +193,7 @@ $('kurs').addEventListener('input',function(){state.kurs=num(this.value);save();
 $('sprice').addEventListener('input',function(){renderSim();});
 $('susd').addEventListener('input',function(){renderSim();});
 $('add').addEventListener('click',function(){
+  if(!canWrite()){$('err').textContent='Belum tersambung ke Google Sheets, jadi tidak bisa menyimpan. Lihat status di bagian penyimpanan online.';return;}
   var p=num($('tprice').value),a=num($('amount').value),type=$('type').value;
   if(type==='fee'){p=0;}
   var q=$('mode').value==='usd'&&p?a/p:a;
@@ -206,13 +202,14 @@ $('add').addEventListener('click',function(){
   $('err').textContent='';
   state.tx.push({id:state.nextId++,type:type,date:$('date').value,price:p,qty:q,memo:$('memo').value.trim()});
   $('amount').value='';$('memo').value='';
-  save();renderAll();
+  persist();
 });
 $('rows').addEventListener('click',function(e){
   var id=e.target.getAttribute&&e.target.getAttribute('data-del');
   if(!id)return;
+  if(!canWrite()){$('sstatus').textContent='Belum tersambung ke Google Sheets, jadi tidak bisa menghapus.';return;}
   state.tx=state.tx.filter(function(t){return String(t.id)!==id});
-  save();renderAll();
+  persist();
 });
 function getPrice(){
   return fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,idr')
@@ -239,6 +236,47 @@ function refresh(){
 $('rbtn').addEventListener('click',refresh);
 $('auto').addEventListener('change',function(){if(this.checked)refresh();});
 setInterval(function(){if($('auto').checked&&!document.hidden)refresh();},60000);
+var cfg={url:'',kode:''},loaded=false;
+try{var c=JSON.parse(localStorage.getItem('btc-sync')||'{}');cfg.url=c.url||'';cfg.kode=c.kode||'';}catch(e){}
+$('surl').value=cfg.url;$('skode').value=cfg.kode;
+function sset(t,bad){var e=$('sstatus');e.textContent=t;e.style.color=bad?'var(--loss)':'';}
+function jam(){return new Date().toLocaleTimeString('id-ID');}
+function online(){return !!(cfg.url&&cfg.kode);}
+function canWrite(){return !online()||loaded;}
+function call(body){
+  body.k=cfg.kode;
+  return fetch(cfg.url,{method:'POST',body:JSON.stringify(body)})
+    .then(function(r){return r.json();})
+    .then(function(j){if(j.error)throw new Error(j.error);return j;});
+}
+function loadRemote(){
+  if(!online()){sset('Belum terhubung. Transaksi hanya tersimpan di browser ini.');return;}
+  sset('Mengambil data dari Google Sheets…');
+  call({action:'load'}).then(function(j){
+    state.tx=(j.tx||[]).map(function(t,i){t.id=i+1;return t;});
+    state.nextId=state.tx.length+1;
+    loaded=true;save();renderAll();
+    sset('Tersinkron dengan Google Sheets, '+jam()+'.');
+  }).catch(function(e){
+    loaded=false;
+    sset('Gagal terhubung ('+e.message+'). Penyimpanan dikunci supaya data online tidak tertimpa. Cek alamat dan kode, lalu klik Muat ulang data.',true);
+  });
+}
+function push(){
+  if(!online())return;
+  sset('Menyimpan…');
+  call({action:'save',tx:state.tx})
+    .then(function(){sset('Tersimpan di Google Sheets, '+jam()+'.');})
+    .catch(function(e){sset('Gagal menyimpan online ('+e.message+'). Perubahan terakhir belum aman, coba lagi.',true);});
+}
+function persist(){save();renderAll();push();}
+$('sconn').addEventListener('click',function(){
+  cfg.url=$('surl').value.trim();cfg.kode=$('skode').value;
+  try{localStorage.setItem('btc-sync',JSON.stringify(cfg));}catch(e){}
+  loaded=false;loadRemote();
+});
+$('sreload').addEventListener('click',loadRemote);
+loadRemote();
 renderAll();
 refresh();
 </script>
