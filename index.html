@@ -236,8 +236,9 @@ function refresh(){
 $('rbtn').addEventListener('click',refresh);
 $('auto').addEventListener('change',function(){if(this.checked)refresh();});
 setInterval(function(){if($('auto').checked&&!document.hidden)refresh();},60000);
-var cfg={url:'',kode:''},loaded=false;
-try{var c=JSON.parse(localStorage.getItem('btc-sync')||'{}');cfg.url=c.url||'';cfg.kode=c.kode||'';}catch(e){}
+var SYNC_URL='https://script.google.com/macros/s/AKfycbwNroIUQqh4KTP4GKSNsAhLS-ScdYnJzQ3jlOv-iJZMplh857s6ZTTWO5LtulRaA8OW/exec';
+var cfg={url:SYNC_URL,kode:''},loaded=false;
+try{var c=JSON.parse(localStorage.getItem('btc-sync')||'{}');cfg.kode=c.kode||'';}catch(e){}
 $('surl').value=cfg.url;$('skode').value=cfg.kode;
 function sset(t,bad){var e=$('sstatus');e.textContent=t;e.style.color=bad?'var(--loss)':'';}
 function jam(){return new Date().toLocaleTimeString('id-ID');}
@@ -250,7 +251,7 @@ function call(body){
     .then(function(j){if(j.error)throw new Error(j.error);return j;});
 }
 function loadRemote(){
-  if(!online()){sset('Belum terhubung. Transaksi hanya tersimpan di browser ini.');return;}
+  if(!online()){sset(cfg.url?'Alamat sudah terisi. Masukkan kode akses, lalu klik Simpan & hubungkan.':'Belum terhubung. Transaksi hanya tersimpan di browser ini.');return;}
   sset('Mengambil data dari Google Sheets…');
   call({action:'load'}).then(function(j){
     state.tx=(j.tx||[]).map(function(t,i){t.id=i+1;return t;});
@@ -271,7 +272,7 @@ function push(){
 }
 function persist(){save();renderAll();push();}
 $('sconn').addEventListener('click',function(){
-  cfg.url=$('surl').value.trim();cfg.kode=$('skode').value;
+  cfg.url=$('surl').value.trim()||SYNC_URL;cfg.kode=$('skode').value;
   try{localStorage.setItem('btc-sync',JSON.stringify(cfg));}catch(e){}
   loaded=false;loadRemote();
 });
